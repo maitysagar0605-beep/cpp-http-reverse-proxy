@@ -40,3 +40,83 @@ cpp-http-reverse-proxy/
     ├── http_parser.cpp
     ├── load_balancer.cpp
     └── main.cpp
+```
+
+---
+
+## Configuration
+
+Edit `config/proxy.conf` to adjust ports, worker threads, load balancing strategy, and upstream backend nodes:
+
+```ini
+listen_port=8080
+worker_threads=8
+algorithm=round_robin
+health_interval_seconds=5
+
+backend=127.0.0.1:9001
+backend=127.0.0.1:9002
+backend=127.0.0.1:9003
+```
+
+---
+
+## Build & Run
+
+### 1. Build with g++ (Windows MinGW-W64 POSIX UCRT)
+```powershell
+g++ -std=c++20 -O2 -pthread -Iinclude `
+  src/main.cpp src/http_parser.cpp src/connection_pool.cpp `
+  src/load_balancer.cpp src/health_checker.cpp `
+  -lws2_32 -o proxy.exe
+```
+
+### 2. Build with CMake (Windows / Linux)
+```bash
+cmake -B build -DCMAKE_BUILD_TYPE=Release
+cmake --build build
+```
+
+### 3. Run Locally & Test Load Balancing
+Open three terminals in the project root:
+
+**Terminal 1 — Start the 3 Mock Backends (`9001`, `9002`, `9003`):**
+```powershell
+python scripts/mock_backends.py
+```
+
+**Terminal 2 — Start the Reverse Proxy:**
+```powershell
+.\proxy.exe config/proxy.conf
+```
+
+**Terminal 3 — Test Round-Robin Load Balancing:**
+```powershell
+1..6 | ForEach-Object { curl.exe -s http://127.0.0.1:8080/hello }
+```
+
+Expected output:
+```text
+Hello from backend :9001 | path=/hello
+Hello from backend :9002 | path=/hello
+Hello from backend :9003 | path=/hello
+Hello from backend :9001 | path=/hello
+Hello from backend :9002 | path=/hello
+Hello from backend :9003 | path=/hello
+```
+
+---
+
+## Benchmarking
+
+Run the included benchmark script (supports `wrk`, `ab`, or `curl`):
+```bash
+bash scripts/benchmark.sh http://127.0.0.1:8080/hello 500 20
+```
+
+---
+
+## Author
+
+**Sagar Maity**  
+GitHub: [@maitysagar0605-beep](https://github.com/maitysagar0605-beep)
